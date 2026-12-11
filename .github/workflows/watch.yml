@@ -1,0 +1,42 @@
+name: ROB RUN new-server watch
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 min (GitHub may run it a few minutes late)
+  workflow_dispatch:         # lets you run it by hand from the Actions tab
+
+concurrency:
+  group: robrun-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+
+      # Remember which servers were already announced between runs.
+      - name: Restore seen servers
+        uses: actions/cache/restore@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+
+      - name: Check for new servers
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ROBRUN_REGION: us-0   # us-0, eu-0 or all
+          ROBRUN_TYPE: all      # first-timers, veterans or all
+        run: python3 robrun_watch.py
+
+      - name: Save seen servers
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
