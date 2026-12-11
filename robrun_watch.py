@@ -72,6 +72,7 @@ def post(webhook, embeds):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--test", action="store_true", help="post the newest matching server as a test message")
     a = p.parse_args()
 
     region_f = os.environ.get("ROBRUN_REGION", "us-0").lower()
@@ -90,6 +91,19 @@ def main():
         age = now - r.get("updated", 0)
         if region_f in ("all", region) and age > STALE_AFTER:
             print(f"::warning::robruntracker {region} data is {age / 60:.0f} min old")
+
+    if a.test:
+        pick = [(r, k, s) for _, r, k, s in rows if region_f in ("all", r) and type_f in ("all", k)]
+        region, kind, s = max(pick, key=lambda x: x[2]["opened"])
+        e = embed(region, kind, s)
+        e["title"] = "🧪 Test message: " + e["title"].replace("🆕 New ", "newest ")
+        e["description"] = "The watcher is connected. Real alerts look like this."
+        if a.dry_run:
+            print(json.dumps(e, indent=2, ensure_ascii=False))
+        else:
+            post(webhook, [e])
+            print("Posted a test message to Discord.")
+        return
 
     first_run = not os.path.exists(state_file)
     seen = {} if first_run else json.load(open(state_file))

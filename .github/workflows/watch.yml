@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"   # every 5 min (GitHub may run it a few minutes late)
   workflow_dispatch:         # lets you run it by hand from the Actions tab
+    inputs:
+      test:
+        description: "Post a test message to Discord"
+        type: boolean
+        default: false
 
 concurrency:
   group: robrun-watch
@@ -32,10 +37,10 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ROBRUN_REGION: us-0   # us-0, eu-0 or all
           ROBRUN_TYPE: all      # first-timers, veterans or all
-        run: python3 robrun_watch.py
+        run: python3 robrun_watch.py ${{ inputs.test && '--test' || '' }}
 
       - name: Save seen servers
-        if: success()
+        if: success() && !inputs.test
         uses: actions/cache/save@v4
         with:
           path: seen.json
